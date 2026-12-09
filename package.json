@@ -1,0 +1,29 @@
+{
+    "name":  "moc",
+    "version":  "0.1.0",
+    "description":  "Modelo Operacional Cognitivo: motor determinista de decisiÃ³n (actuar, preguntar, escalar) para asistentes de IA",
+    "type":  "module",
+    "main":  "./dist/index.js",
+    "types":  "./dist/index.d.ts",
+    "exports":  {
+                    ".":  {
+                              "types":  "./dist/index.d.ts",
+                              "import":  "./dist/index.js"
+                          }
+                },
+    "files":  [
+                  "dist",
+                  "README.md"
+              ],
+    "scripts":  {
+                    "typecheck":  "tsc --noEmit",
+                    "test":  "vitest run",
+                    "build":  "tsc -p tsconfig.build.json",
+                    "verificar":  "npm run typecheck \u0026\u0026 npm run test \u0026\u0026 npm run build",
+                    "prepare":  "npm run build"
+                },
+    "devDependencies":  {
+                            "typescript":  "^5.7.0",
+                            "vitest":  "^3.0.0"
+                        }
+}
