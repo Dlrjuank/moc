@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="es-CO">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MOC — Commercial Motion Reel</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800;900&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #03060d;
+    --frame: #070c18;
+    --card: rgba(15, 23, 42, 0.78);
+    --line: rgba(148, 163, 184, 0.2);
+    --ink: #f8fafc;
+    --soft: #94a3b8;
+    --brand: #38bdf8;
+    --act: #10b981;
+    --ask: #f59e0b;
+    --esc: #f43f5e;
+  }
+  * { box-sizing: border-box; min-width: 0; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font-family: Inter, system-ui, sans-serif; overflow: hidden; }
+
+  .cinema {
+    height: 100svh; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: clamp(8px, 1.8vw, 20px); gap: 10px;
+    background: radial-gradient(circle at 50% 40%, rgba(56,189,248,0.12), transparent 65%), var(--bg);
+  }
+  .viewport {
+    position: relative; width: min(1200px, 100%); aspect-ratio: 16 / 9; max-height: calc(100svh - 82px);
+    background: var(--frame); border: 1px solid var(--line); border-radius: 22px; overflow: hidden;
+    box-shadow: 0 35px 100px -20px rgba(0,0,0,0.9), 0 0 0 1px rgba(255,255,255,0.05) inset;
+  }
+  #fxCanvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }
+  .vignette {
+    position: absolute; inset: 0; z-index: 2; pointer-events: none;
+    background: radial-gradient(circle at 50% 50%, transparent 45%, rgba(2,4,10,0.72) 100%);
+  }
+  .flash {
+    position: absolute; inset: 0; z-index: 8; pointer-events: none; background: #fff; opacity: 0;
+  }
+
+  .top-hud {
+    position: absolute; top: 16px; left: 20px; right: 20px; z-index: 7;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .brand-tag {
+    display: inline-flex; align-items: center; gap: 8px; padding: 6px 13px; border-radius: 999px;
+    background: rgba(7,12,24,0.75); border: 1px solid var(--line); backdrop-filter: blur(10px);
+    font: 800 12px/1 Outfit, sans-serif; letter-spacing: .1em; text-transform: uppercase;
+  }
+  .brand-tag i { width: 8px; height: 8px; border-radius: 50%; background: var(--act); box-shadow: 0 0 12px var(--act); animation: pulse 1.6s infinite; }
+  .hud-right { display: flex; align-items: center; gap: 8px; }
+  .pill-hud {
+    font: 600 11.5px "JetBrains Mono", monospace; color: var(--soft);
+    background: rgba(7,12,24,0.75); border: 1px solid var(--line); backdrop-filter: blur(10px);
+    padding: 6px 11px; border-radius: 999px;
+  }
+
+  .stage {
+    position: relative; z-index: 4; width: 100%; height: 100%;
+    padding: 58px clamp(22px, 4vw, 54px) 84px;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  .subtitle {
+    position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 7;
+    width: min(840px, 92%); text-align: center;
+    background: rgba(3, 6, 13, 0.82); border: 1px solid rgba(148,163,184,0.24);
+    backdrop-filter: blur(12px); border-radius: 14px; padding: 9px 18px;
+    font: 500 clamp(13.5px, 1.45vw, 16.5px)/1.35 Inter, sans-serif; color: #e2e8f0;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.6);
+  }
+  .subtitle b { color: var(--brand); }
+  .subtitle strong { color: #fda4af; }
+
+  /* Reproductor */
+  .controls {
+    width: min(1200px, 100%); display: flex; align-items: center; gap: 10px;
+    background: rgba(15,23,42,0.92); border: 1px solid var(--line); border-radius: 14px; padding: 8px 14px;
+  }
+  .cbtn {
+    appearance: none; border: 1px solid var(--line); background: #1a253d; color: var(--ink);
+    border-radius: 9px; padding: 7px 12px; font: 600 13px Inter, sans-serif; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 6px; transition: .15s;
+  }
+  .cbtn:hover { border-color: var(--brand); transform: translateY(-1px); }
+  .cbtn.play { background: linear-gradient(135deg, var(--brand), #60a5fa); color: #04101d; border-color: transparent; font-weight: 700; }
+  .timeline {
+    flex: 1; height: 10px; background: #050914; border-radius: 999px; position: relative; cursor: pointer;
+    overflow: hidden; border: 1px solid var(--line);
+  }
+  .timeline-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--esc), var(--brand), var(--act)); border-radius: 999px; }
+  .ticks { position: absolute; inset: 0; pointer-events: none; }
+  .ticks span { position: absolute; top: 0; bottom: 0; width: 2px; background: rgba(255,255,255,0.28); }
+  .clock { font: 600 12.5px "JetBrains Mono", monospace; color: var(--soft); min-width: 92px; text-align: right; }
+
+  /* Componentes Motion */
+  .scene { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; }
+  .kinetic {
+    font: 900 clamp(30px, 5vw, 62px)/0.98 Outfit, sans-serif; text-align: center; letter-spacing: -.03em;
+    text-transform: uppercase;
+  }
+  .kinetic span { display: inline-block; opacity: 0; transform: translateY(26px) scale(.92); transition: .4s cubic-bezier(.16,1,.3,1); }
+  .kinetic span.on { opacity: 1; transform: translateY(0) scale(1); }
+  .kinetic .hot { color: var(--esc); text-shadow: 0 0 35px rgba(244,63,94,0.55); }
+  .kinetic .cool { color: var(--brand); text-shadow: 0 0 35px rgba(56,189,248,0.45); }
+
+  .loss-badge {
+    font: 800 clamp(22px, 3vw, 36px)/1 "JetBrains Mono", monospace; color: #fda4af;
+    background: rgba(244,63,94,0.14); border: 1px solid rgba(244,63,94,0.45);
+    padding: 10px 20px; border-radius: 14px; opacity: 0; transform: scale(.88); transition: .35s ease;
+  }
+  .loss-badge.on { opacity: 1; transform: scale(1); }
+
+  .phone-card {
+    width: min(720px, 100%); background: var(--card); border: 1px solid var(--line); border-radius: 18px;
+    padding: 18px; backdrop-filter: blur(14px); display: flex; flex-direction: column; gap: 11px;
+    box-shadow: 0 25px 60px -20px rgba(0,0,0,0.8);
+  }
+  .msg {
+    padding: 11px 15px; border-radius: 14px; font-size: 15px; max-width: 85%;
+    opacity: 0; transform: translateY(14px); transition: .35s cubic-bezier(.16,1,.3,1);
+  }
+  .msg.on { opacity: 1; transform: translateY(0); }
+  .msg.cli { background: #1e293b; align-self: flex-start; border-bottom-left-radius: 4px; }
+  .msg.ai-bad { background: rgba(244,63,94,0.18); border: 1px solid rgba(244,63,94,0.55); align-self: flex-end; color: #ffe4e6; }
+  .msg.blocked { text-decoration: line-through; opacity: .48; filter: grayscale(.3); }
+
+  .shield-slam {
+    display: flex; align-items: center; justify-content: center; gap: 12px;
+    padding: 13px 20px; border-radius: 14px; font: 800 15.5px Outfit, sans-serif;
+    background: linear-gradient(90deg, rgba(56,189,248,0.22), rgba(16,185,129,0.2));
+    border: 1px solid rgba(56,189,248,0.65); color: #e0f2fe;
+    opacity: 0; transform: scale(1.22); transition: .38s cubic-bezier(.16,1,.3,1);
+    box-shadow: 0 0 40px rgba(56,189,248,0.28);
+  }
+  .shield-slam.on { opacity: 1; transform: scale(1); }
+
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; width: min(880px, 100%); }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; width: min(920px, 100%); }
+
+  .glass {
+    background: var(--card); border: 1px solid var(--line); border-radius: 18px;
+    padding: 16px 18px; backdrop-filter: blur(12px);
+    opacity: 0; transform: translateY(18px); transition: .45s cubic-bezier(.16,1,.3,1);
+  }
+  .glass.on { opacity: 1; transform: translateY(0); }
+
+  .tag { display: inline-block; font: 800 11px/1 Outfit, sans-serif; letter-spacing: .07em; padding: 5px 10px; border-radius: 999px; text-transform: uppercase; }
+  .t-act { background: var(--act); color: #041d12; }
+  .t-ask { background: var(--ask); color: #201202; }
+  .t-esc { background: var(--esc); color: #fff; }
+  .t-brand { background: var(--brand); color: #04121d; }
+
+  .gauge-wrap { display: flex; align-items: center; gap: 18px; margin-top: 8px; }
+  .gauge-svg { width: 120px; height: 120px; flex: none; }
+  .gauge-bg { fill: none; stroke: rgba(148,163,184,0.16); stroke-width: 11; }
+  .gauge-val { fill: none; stroke: var(--ask); stroke-width: 11; stroke-linecap: round; transform: rotate(-90deg); transform-origin: 60px 60px; transition: stroke-dashoffset .12s linear, stroke .3s; }
+
+  .laser-box { position: relative; overflow: hidden; font-family: "JetBrains Mono", monospace; font-size: 13.5px; line-height: 1.65; }
+  .laser-beam {
+    position: absolute; left: 0; right: 0; height: 3px;
+    background: linear-gradient(90deg, transparent, var(--act), #fff, var(--act), transparent);
+    box-shadow: 0 0 22px 4px rgba(16,185,129,0.75);
+    top: -10px; opacity: 0; pointer-events: none;
+  }
+  .tok { display: inline-block; padding: 1px 6px; border-radius: 6px; font-weight: 700; transition: .3s; }
+  .tok.raw { background: rgba(244,63,94,0.22); color: #fda4af; border: 1px solid rgba(244,63,94,0.45); }
+  .tok.safe { background: rgba(16,185,129,0.22); color: #6ee7b7; border: 1px solid rgba(16,185,129,0.5); }
+
+  .cta-hero {
+    position: relative; overflow: hidden; padding: 16px 34px; border-radius: 16px;
+    background: linear-gradient(135deg, var(--brand), var(--act)); color: #03111a;
+    font: 900 19px Outfit, sans-serif; letter-spacing: .02em;
+    box-shadow: 0 20px 55px -10px rgba(56,189,248,0.65);
+    opacity: 0; transform: scale(.88); transition: .5s cubic-bezier(.16,1,.3,1);
+  }
+  .cta-hero.on { opacity: 1; transform: scale(1); }
+  .cta-hero::after {
+    content: ""; position: absolute; top: -50%; bottom: -50%; width: 45%;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.55), transparent);
+    transform: skewX(-22deg) translateX(-260%);
+    animation: shimmer 2.6s infinite;
+  }
+
+  .shake { animation: shake .38s ease-in-out; }
+  @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-6px)} 75%{transform:translateX(6px)} }
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.55;transform:scale(1.25)} }
+  @keyframes shimmer { 0%{transform:skewX(-22deg) translateX(-260%)} 60%,100%{transform:skewX(-22deg) translateX(360%)} }
+</style>
+</head>
+<body>
+<div class="cinema">
+  <div id="viewport" class="viewport">
+    <canvas id="fxCanvas"></canvas>
+    <div class="vignette"></div>
+    <div id="flash" class="flash"></div>
+
+    <div class="top-hud">
+      <div class="brand-tag"><i></i> MOC · Decision Engine</div>
+      <div class="hud-right">
+        <div id="sceneHud" class="pill-hud">01 / 07</div>
+      </div>
+    </div>
+
+    <div id="stage" class="stage"></div>
+    <div id="subtitle" class="subtitle"></div>
+  </div>
+
+  <div class="controls">
+    <button id="playBtn" class="cbtn play" type="button">⏸ Pausar</button>
+    <button id="restartBtn" class="cbtn" type="button">↺ Reiniciar</button>
+    <button id="soundBtn" class="cbtn" type="button">🔇 Audio</button>
+    <div id="timeline" class="timeline" title="Clic para saltar a cualquier segundo">
+      <div id="timelineFill" class="timeline-fill"></div>
+      <div id="ticks" class="ticks"></div>
+    </div>
+    <button id="speedBtn" class="cbtn" type="button">1x</button>
+    <button id="fsBtn" class="cbtn" type="button">⛶</button>
+    <div id="clock" class="clock">00:00 / 00:58</div>
+  </div>
+</div>
+
+<script>
+// --- Fondo de partículas 60fps ---
+const canvas = document.getElementById("fxCanvas");
+const ctx = canvas.getContext("2d");
+let fxColor = "56, 189, 248";
+const pts = Array.from({ length: 42 }, () => ({
+  x: Math.random(), y: Math.random(),
+  vx: (Math.random() - 0.5) * 0.0005, vy: (Math.random() - 0.5) * 0.0005,
+  r: 1.2 + Math.random() * 2.2
+}));
+
+function resizeCanvas() {
+  const r = canvas.parentElement.getBoundingClientRect();
+  canvas.width = r.width * devicePixelRatio;
+  canvas.height = r.height * devicePixelRatio;
+}
+window.addEventListener("resize", resizeCanvas);
+resizeCanvas();
+
+function drawFx() {
+  const w = canvas.width, h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i];
+    a.x += a.vx; a.y += a.vy;
+    if (a.x < 0 || a.x > 1) a.vx *= -1;
+    if (a.y < 0 || a.y > 1) a.vy *= -1;
+    const ax = a.x * w, ay = a.y * h;
+    ctx.fillStyle = `rgba(${fxColor}, 0.55)`;
+    ctx.beginPath(); ctx.arc(ax, ay, a.r * devicePixelRatio, 0, Math.PI * 2); ctx.fill();
+    for (let j = i + 1; j < pts.length; j++) {
+      const b = pts[j];
+      const dx = (a.x - b.x) * w, dy = (a.y - b.y) * h;
+      const d = Math.hypot(dx, dy);
+      if (d < 140 * devicePixelRatio) {
+        ctx.strokeStyle = `rgba(${fxColor}, ${0.14 * (1 - d / (140 * devicePixelRatio))})`;
+        ctx.lineWidth = devicePixelRatio;
+        ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(b.x * w, b.y * h); ctx.stroke();
+      }
+    }
+  }
+  requestAnimationFrame(drawFx);
+}
+requestAnimationFrame(drawFx);
+
+// --- Audio sintético sutil opcional ---
+let audioCtx = null;
+let audioOn = false;
+function tone(freq, dur = 0.12, type = "sine", vol = 0.05) {
+  if (!audioOn) return;
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(vol, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime + dur);
+  } catch {}
+}
+
+function flashCut() {
+  const f = document.getElementById("flash");
+  f.style.transition = "none"; f.style.opacity = "0.22";
+  requestAnimationFrame(() => { f.style.transition = "opacity .4s ease"; f.style.opacity = "0"; });
+}
+
+// --- Escenas del video comercial ---
+const TEXTO_IA_MAL = '"Claro, ya mismo te aprobamos el reembolso del 100% + bono."';
+
+const ESCENAS = [
+  {
+    dur: 3800,
+    color: "244, 63, 94",
+    sub: () => "<strong>El costo oculto de la IA sin control:</strong> un solo error frente al cliente destruye confianza.",
+    html: () => `
+      <div class="scene">
+        <div class="kinetic">
+          <span id="k1">UNA SOLA</span>
+          <span id="k2" class="hot">RESPUESTA MALA</span><br>
+          <span id="k3">CUESTA MILLONES.</span>
+        </div>
+        <div id="loss" class="loss-badge">-$0 COP</div>
+      </div>
+    `,
+    tick: (p) => {
+      if (p > 0.05) document.getElementById("k1")?.classList.add("on");
+      if (p > 0.24) document.getElementById("k2")?.classList.add("on");
+      if (p > 0.44) document.getElementById("k3")?.classList.add("on");
+      if (p > 0.55) {
+        const l = document.getElementById("loss");
+        if (l) {
+          l.classList.add("on");
+          const k = Math.min(1, (p - 0.55) / 0.38);
+          l.textContent = `-$${Math.round(k * 4850000).toLocaleString("es-CO")} COP`;
+        }
+      }
+    }
+  },
+  {
+    dur: 7800,
+    color: "244, 63, 94",
+    sub: (p) => p < 0.62
+      ? "Tu chatbot redacta rápido, pero <strong>puede inventar promesas</strong> cuando el cliente está molesto."
+      : "<b>MOC intercepta antes de enviar</b>: detecta la queja y bloquea el error al instante.",
+    html: () => `
+      <div class="scene">
+        <div id="pcard" class="phone-card">
+          <div id="m1" class="msg cli"><b>Cliente VIP:</b> "Me cobraron doble ayer y nadie responde. ¡Exijo devolución ya!"</div>
+          <div id="m2" class="msg ai-bad"><span id="tw"></span></div>
+          <div id="m3" class="shield-slam">🛡️ MOC INTERCEPTÓ LA RESPUESTA · REGLA: QUEJA → ESCALAR A HUMANO</div>
+        </div>
+      </div>
+    `,
+    tick: (p, state) => {
+      if (p > 0.08) document.getElementById("m1")?.classList.add("on");
+      if (p > 0.25) {
+        const m2 = document.getElementById("m2");
+        const tw = document.getElementById("tw");
+        m2?.classList.add("on");
+        const chars = Math.floor(Math.min(1, (p - 0.25) / 0.34) * TEXTO_IA_MAL.length);
+        if (tw) tw.textContent = "IA sin filtro: " + TEXTO_IA_MAL.slice(0, chars);
+      }
+      if (p > 0.65) {
+        document.getElementById("m2")?.classList.add("blocked");
+        const m3 = document.getElementById("m3");
+        if (m3 && !m3.classList.contains("on")) {
+          m3.classList.add("on");
+          document.getElementById("pcard")?.classList.add("shake");
+          tone(520, 0.16, "triangle", 0.06);
+        }
+      }
+    }
+  },
+  {
+    dur: 8200,
+    color: "56, 189, 248",
+    sub: (p) => p < 0.5
+      ? "<b>MOC no es otro modelo de IA:</b> es un motor determinista en menos de 1 milisegundo."
+      : "La IA propone la situación; MOC decide: <b>Actuar, Preguntar o Escalar</b>.",
+    html: () => `
+      <div class="scene">
+        <div class="kinetic" style="font-size:clamp(24px,3.6vw,44px);">
+          <span id="h2a" class="on">LA IA PROPONE.</span> <span id="h2b" class="cool">MOC AUTORIZA.</span>
+        </div>
+        <svg viewBox="0 0 760 90" style="width:min(760px,100%);height:68px;">
+          <path d="M90 10 L380 45 L670 10" fill="none" stroke="rgba(56,189,248,0.28)" stroke-width="3"/>
+          <path d="M380 45 L380 85" fill="none" stroke="rgba(245,158,11,0.35)" stroke-width="3"/>
+          <circle id="pulseDot" r="6" fill="#38bdf8" cx="90" cy="10"/>
+        </svg>
+        <div class="grid-3">
+          <div id="g1" class="glass"><span class="tag t-act">Actuar</span><h3 style="margin:8px 0 4px;">Ejecuta en 1 ms</h3><p style="margin:0;color:var(--soft);font-size:13px;">Agenda, consulta y responde dentro de tus límites.</p></div>
+          <div id="g2" class="glass"><span class="tag t-ask">Preguntar</span><h3 style="margin:8px 0 4px;">Confirma antes</h3><p style="margin:0;color:var(--soft);font-size:13px;">Si falta un dato o la confianza es media.</p></div>
+          <div id="g3" class="glass"><span class="tag t-esc">Escalar</span><h3 style="margin:8px 0 4px;">Pasa a humano</h3><p style="margin:0;color:var(--soft);font-size:13px;">Quejas, casos VIP o riesgo alto al instante.</p></div>
+        </div>
+      </div>
+    `,
+    tick: (p) => {
+      if (p > 0.15) document.getElementById("h2b")?.classList.add("on");
+      const dot = document.getElementById("pulseDot");
+      if (dot) {
+        const t = (p * 1.4) % 1;
+        dot.setAttribute("cx", String(90 + t * 580));
+        dot.setAttribute("cy", String(t < 0.5 ? 10 + (t * 2) * 35 : 45 - ((t - 0.5) * 2) * 35));
+      }
+      if (p > 0.24) document.getElementById("g1")?.classList.add("on");
+      if (p > 0.44) document.getElementById("g2")?.classList.add("on");
+      if (p > 0.64) document.getElementById("g3")?.classList.add("on");
+    }
+  },
+  {
+    dur: 8500,
+    color: "245, 158, 11",
+    sub: (p) => p < 0.52
+      ? "<b>Puntaje combinado en vivo:</b> pondera confianza, riesgo, impacto e irreversibilidad."
+      : "<b>Anti-bucle automático:</b> si pregunta 3 veces sin resolver, transfiere al asesor antes de perder la venta.",
+    html: () => `
+      <div class="scene">
+        <div class="grid-2">
+          <div id="v1" class="glass on">
+            <span class="tag t-ask">Puntaje de cautela</span>
+            <div class="gauge-wrap">
+              <svg class="gauge-svg" viewBox="0 0 120 120">
+                <circle class="gauge-bg" cx="60" cy="60" r="48"/>
+                <circle id="gArc" class="gauge-val" cx="60" cy="60" r="48" stroke-dasharray="301.6" stroke-dashoffset="301.6"/>
+                <text id="gTxt" x="60" y="66" text-anchor="middle" fill="#f8fafc" font-family="JetBrains Mono" font-weight="700" font-size="22">0.00</text>
+              </svg>
+              <div>
+                <div style="font:700 16px Outfit;">Cancelación irreversible</div>
+                <div style="color:var(--soft);font-size:13px;margin-top:4px;">Supera umbral 0.45 → <b>Frena y confirma</b></div>
+              </div>
+            </div>
+          </div>
+          <div id="v2" class="glass">
+            <span class="tag t-esc">Anti-bucle inteligente</span>
+            <div id="loopBadge" style="font:800 34px/1.1 JetBrains Mono;color:var(--esc);margin:14px 0 6px;">Pregunta 1 / 3</div>
+            <div id="loopMsg" style="color:var(--soft);font-size:13.5px;">Detectando repetición en el chat...</div>
+          </div>
+        </div>
+      </div>
+    `,
+    tick: (p) => {
+      const val = Math.min(0.56, p * 1.05);
+      const arc = document.getElementById("gArc");
+      const txt = document.getElementById("gTxt");
+      if (arc) arc.setAttribute("stroke-dashoffset", String(301.6 * (1 - val)));
+      if (txt) txt.textContent = val.toFixed(2);
+      if (p > 0.25) {
+        const v2 = document.getElementById("v2");
+        v2?.classList.add("on");
+        const step = p < 0.48 ? 1 : p < 0.7 ? 2 : 3;
+        const lb = document.getElementById("loopBadge");
+        const lm = document.getElementById("loopMsg");
+        if (lb) lb.textContent = step === 3 ? "🚨 3 / 3 → ESCALADO" : `Pregunta ${step} / 3`;
+        if (lm) lm.textContent = step === 3 ? "Asesor humano toma el control sin fricción." : "Evitando frustración del cliente...";
+      }
+    }
+  },
+  {
+    dur: 8000,
+    color: "16, 185, 129",
+    sub: (p) => p < 0.5
+      ? "<b>Privacidad por diseño (Ley 1581):</b> escanea y limpia datos personales antes de guardar."
+      : "Auditable al 100%: sabes exactamente <b>qué regla ganó y por qué</b>.",
+    html: () => `
+      <div class="scene">
+        <div id="lbox" class="card laser-box">
+          <div id="beam" class="laser-beam"></div>
+          <div>{</div>
+          <div>&nbsp;&nbsp;"proyecto": "banca_soporte",</div>
+          <div>&nbsp;&nbsp;"cliente": <span id="t1" class="tok raw">"Ana Gómez"</span>,</div>
+          <div>&nbsp;&nbsp;"celular": <span id="t2" class="tok raw">"300 555 1234"</span>,</div>
+          <div>&nbsp;&nbsp;"decision": "actuar",</div>
+          <div>&nbsp;&nbsp;"rastro": { "regla": "v1.consulta", "puntaje": 0.16 }</div>
+          <div>}</div>
+        </div>
+      </div>
+    `,
+    tick: (p) => {
+      const beam = document.getElementById("beam");
+      if (beam) {
+        beam.style.opacity = p > 0.1 && p < 0.85 ? "1" : "0";
+        beam.style.top = `${Math.min(105, Math.max(-5, (p - 0.1) / 0.7 * 110))}%`;
+      }
+      if (p > 0.42) {
+        const t1 = document.getElementById("t1");
+        if (t1 && t1.classList.contains("raw")) { t1.textContent = '"[texto]"'; t1.className = "tok safe"; tone(680, 0.08, "sine", 0.04); }
+      }
+      if (p > 0.56) {
+        const t2 = document.getElementById("t2");
+        if (t2 && t2.classList.contains("raw")) { t2.textContent = '"[texto]"'; t2.className = "tok safe"; tone(780, 0.08, "sine", 0.04); }
+      }
+    }
+  },
+  {
+    dur: 7800,
+    color: "56, 189, 248",
+    sub: () => "<b>Modo Sombra + Simulador:</b> prueba tu nueva política sobre 1,000 chats reales antes de activarla.",
+    html: () => `
+      <div class="scene">
+        <div class="grid-3">
+          <div class="glass on" style="text-align:center;"><span class="tag t-brand">Simulados</span><div id="cTot" style="font:900 42px Outfit;margin:10px 0 4px;">0</div><p style="margin:0;color:var(--soft);font-size:13px;">Conversaciones reales</p></div>
+          <div class="glass on" style="text-align:center;"><span class="tag t-act">Estables</span><div id="cOk" style="font:900 42px Outfit;color:var(--act);margin:10px 0 4px;">0</div><p style="margin:0;color:var(--soft);font-size:13px;">Sin cambios inesperados</p></div>
+          <div class="glass on" style="text-align:center;"><span class="tag t-ask">Protegidos</span><div id="cPr" style="font:900 42px Outfit;color:var(--ask);margin:10px 0 4px;">0</div><p style="margin:0;color:var(--soft);font-size:13px;">Riesgos detectados en sombra</p></div>
+        </div>
+      </div>
+    `,
+    tick: (p) => {
+      const k = Math.min(1, p / 0.75);
+      document.getElementById("cTot").textContent = Math.round(k * 1000).toLocaleString("es-CO");
+      document.getElementById("cOk").textContent = Math.round(k * 912).toLocaleString("es-CO");
+      document.getElementById("cPr").textContent = Math.round(k * 88).toLocaleString("es-CO");
+    }
+  },
+  {
+    dur: 8000,
+    color: "16, 185, 129",
+    sub: () => "<b>MOC:</b> conecta WhatsApp, Web y CRM al mismo motor seguro. Listo para tu empresa hoy.",
+    html: () => `
+      <div class="scene">
+        <div class="kinetic" style="font-size:clamp(26px,4vw,52px);">
+          <span class="on">IA CON</span> <span class="cool on">CONTROL EMPRESARIAL</span>
+        </div>
+        <div class="grid-3">
+          <div class="glass on" style="text-align:center;"><b style="font:800 22px Outfit;color:var(--brand);">&lt; 1 ms</b><div style="color:var(--soft);font-size:13px;">Determinista y sin costo IA</div></div>
+          <div class="glass on" style="text-align:center;"><b style="font:800 22px Outfit;color:var(--act);">Ley 1581</b><div style="color:var(--soft);font-size:13px;">Enmascarado y auditable</div></div>
+          <div class="glass on" style="text-align:center;"><b style="font:800 22px Outfit;color:var(--ask);">Multi-canal</b><div style="color:var(--soft);font-size:13px;">WhatsApp · Web · CRM</div></div>
+        </div>
+        <div id="ctaHero" class="cta-hero">BLINDA TUS ASISTENTES CON MOC</div>
+      </div>
+    `,
+    tick: (p) => {
+      if (p > 0.25) document.getElementById("ctaHero")?.classList.add("on");
+    }
+  }
+];
+
+const DURACION_TOTAL = ESCENAS.reduce((a, e) => a + e.dur, 0);
+let tiempoMs = 0, jugando = true, velocidad = 1, escenaActual = -1, ultimo = performance.now();
+const $ = (id) => document.getElementById(id);
+
+function fmt(ms) {
+  const s = Math.floor(ms / 1000);
+  return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+}
+
+function pintarMarcas() {
+  let acc = 0;
+  $("ticks").innerHTML = ESCENAS.slice(0, -1).map((e) => {
+    acc += e.dur;
+    return `<span style="left:${(acc / DURACION_TOTAL) * 100}%"></span>`;
+  }).join("");
+}
+
+function escenaEn(ms) {
+  let acc = 0;
+  for (let i = 0; i < ESCENAS.length; i++) {
+    const dur = ESCENAS[i].dur;
+    if (ms < acc + dur || i === ESCENAS.length - 1) {
+      return { idx: i, progreso: Math.min(1, Math.max(0, (ms - acc) / dur)) };
+    }
+    acc += dur;
+  }
+  return { idx: 0, progreso: 0 };
+}
+
+function actualizar(ahora) {
+  const dt = ahora - ultimo;
+  ultimo = ahora;
+  if (jugando) {
+    tiempoMs += dt * velocidad;
+    if (tiempoMs >= DURACION_TOTAL) tiempoMs = 0;
+  }
+  const { idx, progreso } = escenaEn(tiempoMs);
+  const esc = ESCENAS[idx];
+  if (idx !== escenaActual) {
+    if (escenaActual !== -1) { flashCut(); tone(420 + idx * 45, 0.09, "sine", 0.03); }
+    escenaActual = idx;
+    fxColor = esc.color;
+    $("stage").innerHTML = esc.html();
+    $("sceneHud").textContent = `${String(idx + 1).padStart(2, "0")} / ${String(ESCENAS.length).padStart(2, "0")}`;
+  }
+  esc.tick(progreso);
+  $("subtitle").innerHTML = esc.sub(progreso);
+  $("timelineFill").style.width = `${(tiempoMs / DURACION_TOTAL) * 100}%`;
+  $("clock").textContent = `${fmt(tiempoMs)} / ${fmt(DURACION_TOTAL)}`;
+  requestAnimationFrame(actualizar);
+}
+
+$("playBtn").addEventListener("click", () => {
+  jugando = !jugando;
+  $("playBtn").textContent = jugando ? "⏸ Pausar" : "▶ Reproducir";
+});
+$("restartBtn").addEventListener("click", () => {
+  tiempoMs = 0; escenaActual = -1; jugando = true;
+  $("playBtn").textContent = "⏸ Pausar";
+});
+$("soundBtn").addEventListener("click", () => {
+  audioOn = !audioOn;
+  $("soundBtn").textContent = audioOn ? "🔊 Audio" : "🔇 Audio";
+  if (audioOn) tone(660, 0.1, "sine", 0.05);
+});
+$("speedBtn").addEventListener("click", () => {
+  velocidad = velocidad === 1 ? 1.5 : velocidad === 1.5 ? 2 : 1;
+  $("speedBtn").textContent = `${velocidad}x`;
+});
+$("fsBtn").addEventListener("click", () => {
+  const v = $("viewport");
+  if (!document.fullscreenElement) v.requestFullscreen?.();
+  else document.exitFullscreen?.();
+});
+$("timeline").addEventListener("click", (ev) => {
+  const rect = $("timeline").getBoundingClientRect();
+  const ratio = Math.min(1, Math.max(0, (ev.clientX - rect.left) / rect.width));
+  tiempoMs = ratio * DURACION_TOTAL;
+  escenaActual = -1;
+});
+
+pintarMarcas();
+requestAnimationFrame(actualizar);
+</script>
+</body>
+</html>

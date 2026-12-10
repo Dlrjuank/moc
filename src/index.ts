@@ -45,4 +45,23 @@ export {
   type ResultadoVariasEnSombra,
 } from "./sombra.js";
 
+export {
+  detectarAnomalias,
+  explicarDecision,
+  type AnomaliaSituacion,
+  type ExplicacionDecision,
+} from "./razonar.js";
+
+export {
+  analizarHistorial,
+  evaluarPrecision,
+  formatearReporteMejora,
+  type CasoEtiquetado,
+  type ErrorPrecision,
+  type ResultadoAnalisis,
+  type ResultadoPrecision,
+  type ResumenIntencion,
+  type SugerenciaMejora,
+} from "./analizar.js";
+
 export { POLITICA_EJEMPLO } from "./ejemplo.js";
